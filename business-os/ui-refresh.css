@@ -43,6 +43,9 @@ td { vertical-align:middle; }
 .task-overdue { color:#ffc2ac; }
 .task-today { color:var(--gold); }
 .task-done { opacity:.62; }
+.task-actions { display:flex; flex-wrap:wrap; gap:7px; align-items:center; justify-content:flex-end; }
+.task-actions .btn { min-height:36px; padding:7px 10px; }
+.task-actions span { font-size:12px; }
 .quick-actions { display:flex; gap:9px; flex-wrap:wrap; margin:18px 0 2px; }
 .result-count { margin-top:10px; font-size:12px; color:var(--muted); }
 .kanban { display:flex; gap:12px; overflow-x:auto; padding:0 2px 18px; margin:4px 0 24px; scroll-snap-type:x proximity; scrollbar-color:#f7a8d75c transparent; }
