@@ -46,13 +46,55 @@ async function loadBrandSeed(){
   put();render();
  }catch(error){console.warn('A márka-adatbázis betöltése nem sikerült:',error);}
 }
-const conf=window.REBI_SUPABASE_CONFIG||{},isConfigured=Boolean(conf.url&&conf.publishableKey);
+const conf=window.REBI_SUPABASE_CONFIG||{},cloudflareApi=String(window.REBI_CLOUDFLARE_API||'').replace(/\/$/,''),isConfigured=Boolean(cloudflareApi||(conf.url&&conf.publishableKey));
 let supa=null,cloudUser=null,dirty=false,saving=false,revision=0;
+let cloudflareToken=sessionStorage.getItem('rebi-os-session')||'',cloudRevision=0;
 if(isConfigured&&window.supabase){supa=window.supabase.createClient(conf.url,conf.publishableKey,{auth:{detectSessionInUrl:true,autoRefreshToken:true,persistSession:true}});}
 function cloudState(t){const n=document.getElementById('cloudStatus');if(n)n.textContent=t;}
-async function syncCloud(){if(saving||!cloudUser||!supa)return;saving=true;
+async function cfRequest(path,options={}){
+ const response=await fetch(cloudflareApi+path,{...options,headers:{'content-type':'application/json',...(cloudflareToken?{'authorization':'Bearer '+cloudflareToken}:{}),...options.headers}});
+ const payload=await response.json().catch(()=>({error:'Érvénytelen szerverválasz'}));
+ if(!response.ok){const error=new Error(payload.error||'Hálózati hiba');error.status=response.status;throw error;}
+ return payload;
+}
+async function cfLoad(){
+ const result=await cfRequest('/api/workspace');
+ if(result.data){db=result.data;cloudRevision=result.revision;}
+ else {
+  // First login migrates existing device data to the new workspace without discarding it.
+  let local=null;try{local=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
+  db=local&&Array.isArray(local.brands)?local:blank();cloudRevision=0;
+ }
+ cloudUser={id:'rebi'};
+ document.body.classList.remove('cloudlocked');document.body.classList.add('cloudmode');
+ $('securityNotice').textContent='Privát CRM-mód: az adatok Cloudflare D1 adatbázisba kerülnek. A négyjegyű kezdeti PIN gyenge védelem; bizalmas adatokhoz cseréld erős hitelesítésre.';
+ cloudState('Felhőhöz kapcsolódva');render();
+ if(!result.data)put();
+ await loadBrandSeed();
+}
+async function cfInit(){
+ const field=$('authEmail'),label=document.querySelector('label[for="authEmail"]');
+ field.type='password';field.placeholder='Belépési PIN';field.autocomplete='current-password';field.inputMode='numeric';
+ label.textContent='Belépési PIN';$('sendMagic').textContent='Belépés';
+ document.querySelector('#authGate h2').textContent='REBI Business OS belépés';
+ document.querySelector('#authGate p').textContent='A szinkronizált CRM-adatokhoz PIN szükséges. A kezdeti négyjegyű PIN csak átmeneti védelem.';
+ $('sendMagic').onclick=async()=>{
+  $('authMessage').textContent='Belépés…';
+  try{const result=await cfRequest('/api/login',{method:'POST',body:JSON.stringify({pin:field.value})});cloudflareToken=result.token;sessionStorage.setItem('rebi-os-session',cloudflareToken);await cfLoad();}
+  catch(error){$('authMessage').textContent=error.message;}
+ };
+ $('retryAuth').onclick=()=>location.reload();
+ $('logoutBtn').onclick=()=>{sessionStorage.removeItem('rebi-os-session');cloudflareToken='';cloudUser=null;db=blank();document.body.classList.add('cloudlocked');document.body.classList.remove('cloudmode');};
+ if(cloudflareToken){try{await cfLoad();}catch{sessionStorage.removeItem('rebi-os-session');cloudflareToken='';}}
+}
+async function syncCloud(){if(saving||!cloudUser||(!supa&&!cloudflareApi))return;saving=true;
   while(dirty&&cloudUser){dirty=false;const snapshot=JSON.parse(JSON.stringify(db)),version=revision;
     cloudState('Mentés folyamatban…');
+    if(cloudflareApi){
+      try{const saved=await cfRequest('/api/workspace',{method:'PUT',body:JSON.stringify({data:snapshot,revision:cloudRevision})});cloudRevision=saved.revision;if(version===revision)cloudState('Felhőben mentve');}
+      catch(error){dirty=true;cloudState('Mentési hiba – exportálj mentést!');alert(error.status===409?'Másik eszköz is módosított. Exportálj JSON mentést, majd frissíts az ütközés feloldásához.':'Mentési hiba: '+error.message);break;}
+      continue;
+    }
     const {error}=await supa.from('rebi_workspace').upsert({user_id:cloudUser.id,payload:snapshot,updated_at:new Date().toISOString()},{onConflict:'user_id'});
     if(error){dirty=true;cloudState('Mentési hiba – exportálj mentést!');alert('Felhőmentési hiba: '+error.message+'\\nExportálj JSON biztonsági mentést.');break;}
     if(version===revision)cloudState('Felhőben mentve');}
@@ -68,6 +110,7 @@ async function signInState(session){if(!supa||!session?.user){cloudUser=null;db=
  cloudState('Privát felhőmód · '+user.email);render();await loadBrandSeed();
 }
 async function initCloud(){
+ if(cloudflareApi)return cfInit();
  if(!isConfigured){document.body.classList.remove('cloudlocked');document.getElementById('securityNotice').textContent='HELYI DEMÓ: nincs beállított Supabase projekt. Nincs bejelentkezés, titkosított felhőmentés vagy eszközök közötti szinkron. Bizalmas adatokhoz konfiguráld a privát módot.';return;}
  if(!supa){document.getElementById('authMessage').textContent='Nem sikerült betölteni a Supabase klienst. Ellenőrizd az internetkapcsolatot.';return;}
  document.getElementById('sendMagic').onclick=async()=>{const email=document.getElementById('authEmail').value.trim();if(!email)return;document.getElementById('authMessage').textContent='Küldés…';const redirect=location.origin+location.pathname;const {error}=await supa.auth.signInWithOtp({email,options:{emailRedirectTo:redirect,shouldCreateUser:false}});document.getElementById('authMessage').textContent=error?'Belépési hiba: '+error.message:'Nézd meg az e-mailjeidet. A belépési link erre az oldalra hoz vissza.';};
@@ -122,6 +165,11 @@ $('backup').onclick=backup;$('exportJSON').onclick=backup;
 $('exportCSV').onclick=()=>{let columns=['name','category','region','priority','status','website','source'];const csv=[columns.join(';'),...db.brands.map(x=>columns.map(k=>'"'+String(x[k]||'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');download('rebi-markak.csv','\ufeff'+csv,'text/csv;charset=utf-8')};
 $('importButton').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),brands=Array.isArray(obj)?obj:Array.isArray(obj.brands)?obj.brands:Array.isArray(obj.SEED)?obj.SEED:null;if(!brands)throw Error('Nem található brands tömb. A v6-os rendszer Mentés / Export menüjéből készített JSON-fájl kell.');if(!confirm('Az import felülírja a helyi márka-adatokat. Előbb készítettél biztonsági mentést?'))return;db.brands=brands.map((x,i)=>({...x,id:x.id||i+1,region:x.region||'HU',priority:x.priority||'B'}));for(const k of ['contacts','deals','bookings','campaigns','assets','agencies','tasks'])if(Array.isArray(obj[k]))db[k]=obj[k];put();render();$('importMessage').textContent=db.brands.length+' célpont importálva.'}catch(err){$('importMessage').textContent='Import hiba: '+err.message}e.target.value=''};
+window.addEventListener('focus',async()=>{
+ if(!cloudflareApi||!cloudUser||dirty||saving)return;
+ try{const latest=await cfRequest('/api/workspace');if(latest.data&&latest.revision>cloudRevision){db=latest.data;cloudRevision=latest.revision;render();cloudState('Frissítve egy másik eszközről');}}
+ catch(error){cloudState('Szinkron nem elérhető: '+error.message);}
+});
 go(location.hash.slice(1)&&tabs.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'dashboard');void initCloud().then(()=>{if(!isConfigured)return loadBrandSeed();});
 })();
 </script></body></html>
