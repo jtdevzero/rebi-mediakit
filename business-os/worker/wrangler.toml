@@ -1,0 +1,5 @@
+name = "rebi-business-os-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# The deployment workflow supplies the account-specific D1 binding.

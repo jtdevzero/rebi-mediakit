@@ -5,3 +5,5 @@ window.REBI_SUPABASE_CONFIG = {
   url: "",
   publishableKey: ""
 };
+// Set after the Cloudflare Worker is deployed and /api/health is verified.
+window.REBI_CLOUDFLARE_API = "";
