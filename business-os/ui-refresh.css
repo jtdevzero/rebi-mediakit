@@ -45,6 +45,14 @@ td { vertical-align:middle; }
 .task-done { opacity:.62; }
 .quick-actions { display:flex; gap:9px; flex-wrap:wrap; margin:18px 0 2px; }
 .result-count { margin-top:10px; font-size:12px; color:var(--muted); }
+.kanban { display:flex; gap:12px; overflow-x:auto; padding:0 2px 18px; margin:4px 0 24px; scroll-snap-type:x proximity; scrollbar-color:#f7a8d75c transparent; }
+.kanban-column { flex:0 0 min(260px,80vw); min-width:0; border:1px solid var(--line); background:#17121bba; border-radius:17px; padding:12px; scroll-snap-align:start; }
+.kanban-column h3 { margin:2px 4px 14px; display:flex; align-items:center; justify-content:space-between; font-size:14px; }
+.kanban-list { display:grid; gap:10px; align-content:start; }
+.deal-card { display:grid; gap:7px; padding:13px; border-radius:13px; background:#251b2b; border:1px solid #ffffff20; }
+.deal-card strong { overflow-wrap:anywhere; }
+.deal-card select { margin-top:5px; }
+.deal-card .btn { justify-self:start; }
 .sectionhead h2 { font-size:22px; letter-spacing:-.03em; }
 @media (max-width:900px) {
   .side { position:sticky; top:0; z-index:20; background:#100d17f2; backdrop-filter:blur(16px); border-bottom:1px solid #ffffff24; }
