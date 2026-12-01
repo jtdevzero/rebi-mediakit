@@ -130,6 +130,7 @@ document.querySelector('#dashboard .grid').insertAdjacentHTML('beforebegin','<di
 document.querySelector('#contacts .sectionhead').insertAdjacentHTML('beforeend','<button class="btn" id="contactsCSV">↓ Kontaktok CSV</button>');
 document.querySelector('#pipeline .sectionhead').insertAdjacentHTML('beforeend','<button class="btn" id="dealsCSV">↓ Ügyletek CSV</button>');
 document.querySelector('#tasks .sectionhead').insertAdjacentHTML('beforeend','<button class="btn" id="tasksICS">↓ Feladatnaptár</button>');
+document.querySelector('#tasks .sectionhead').insertAdjacentHTML('afterend','<div class="filter"><input id="taskSearch" aria-label="Feladat keresése" placeholder="Feladat vagy márka keresése…"><select id="taskView" aria-label="Feladatok szűrése"><option value="open">Nyitott feladatok</option><option value="overdue">Lejárt</option><option value="today">Mai</option><option value="week">Következő 7 nap</option><option value="done">Elvégezve</option><option value="all">Összes</option></select></div><div class="result-count" id="taskCount" role="status"></div>');
 document.querySelector('#pipeline .grid').insertAdjacentHTML('afterend','<div class="sectionhead"><h2>Ügyletek · Kanban</h2><span class="hint">A státusz módosítása azonnal mentődik.</span></div><div class="kanban" id="kanban" aria-label="Értékesítési folyamat"></div>');
 document.querySelector('#contacts p').insertAdjacentHTML('afterend','<div class="filter"><input id="contactFind" aria-label="Kapcsolat keresése" placeholder="Név, márka, szerepkör, e-mail…"><select id="contactVerified" aria-label="Ellenőrzöttség"><option value="">Minden kapcsolat</option><option value="Igazolt">Igazolt</option><option value="Kutatandó">Kutatandó</option></select></div><div class="result-count" id="contactCount" role="status"></div>');
 $('priority').insertAdjacentHTML('afterend','<select id="brandStatus" aria-label="Márkastátusz"><option value="">Minden státusz</option></select><select id="brandSort" aria-label="Rendezés"><option value="priority">Prioritás szerint</option><option value="name">Név szerint</option><option value="region">Piac szerint</option></select>');
@@ -168,6 +169,32 @@ $('assetRows').innerHTML=db.assets.map(x=>'<div class="panel line"><div><b>'+esc
 $('researchKpis').innerHTML=kpi('Márka',db.brands.length,'céges profil')+kpi('Hiányos forrás',db.brands.filter(x=>!x.source).length,'ellenőrzést igényel')+kpi('Kontakt',db.contacts.length,'rögzített adat')+kpi('Igazolt kontakt',db.contacts.filter(x=>x.verified==='Igazolt').length,'forrással');
 $('researchRows').innerHTML=db.brands.filter(x=>!x.source).slice(0,20).map(x=>'<div class="line">'+esc(x.name)+' <span class="tag">Forrás hiányzik</span></div>').join('');
 $('globalKpis').innerHTML=kpi('Magyar',db.brands.filter(x=>x.region==='HU').length,'HU')+kpi('Európai',db.brands.filter(x=>x.region==='EU').length,'EU')+kpi('Globális',db.brands.filter(x=>x.region==='Global').length,'Global')+kpi('Nemzetközi A',db.brands.filter(x=>x.region!=='HU'&&x.priority==='A').length,'prioritás');$('globalRows').innerHTML=db.brands.filter(x=>x.region!=='HU').slice(0,35).map(x=>'<div class="line"><span><b>'+esc(x.name)+'</b> <small class="muted">'+esc(x.category)+'</small></span><span class="tag">'+esc(x.region)+'</span></div>').join('')||'<div class="empty">Importálj nemzetközi márkákat.</div>';$('agencyRows').innerHTML=db.agencies.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.region)+'</td><td>'+esc(x.sector)+'</td><td>'+esc(x.contact)+'</td><td><button class="btn" data-edit="agencies" data-id="'+esc(x.id)+'">Szerkesztés</button></td></tr>').join('');$('taskRows').innerHTML=db.tasks.map(x=>'<div class="line"><span>'+esc(x.title)+' · '+esc(x.brand)+'</span><span>'+esc(x.due)+' <button class="btn" data-edit="tasks" data-id="'+esc(x.id)+'">Szerkesztés</button></span></div>').join('')||'<div class="empty">Nincs rögzített teendő.</div>';$('pitchBrand').innerHTML=brandOptions()}
+function renderTaskQueue(){
+ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Budapest'});
+ const query=$('taskSearch').value.toLocaleLowerCase('hu-HU'),view=$('taskView').value;
+ const difference=due=>/^\d{4}-\d{2}-\d{2}$/.test(due||'')?Math.round((Date.parse(due+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000):null;
+ const done=t=>['Kész','Elvégezve'].includes(t.status);
+ const filtered=db.tasks.filter(t=>{
+  if(query&&![t.title,t.brand,t.status].join(' ').toLocaleLowerCase('hu-HU').includes(query))return false;
+  const days=difference(t.due);
+  if(view==='done')return done(t);
+  if(view==='open')return !done(t);
+  if(done(t))return view==='all';
+  if(view==='overdue')return days!==null&&days<0;
+  if(view==='today')return days===0;
+  if(view==='week')return days!==null&&days>=0&&days<=7;
+  return true;
+ }).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999')));
+ const overdue=db.tasks.filter(x=>!done(x)&&difference(x.due)!==null&&difference(x.due)<0).length;
+ $('taskCount').textContent=filtered.length+' találat · '+overdue+' lejárt feladat';
+ const taskTab=document.querySelector('[data-tab="tasks"]');if(taskTab)taskTab.textContent='◷ Teendők'+(overdue?' ('+overdue+')':'');
+ $('taskRows').innerHTML=filtered.map(t=>{
+  const days=difference(t.due),complete=done(t);
+  return '<div class="line '+(complete?'task-done':'')+'"><div><b>'+esc(t.title||'Névtelen feladat')+'</b><div class="hint">'+esc(t.brand||'')+' · '+esc(t.status||'Nyitott')+'</div></div><div class="task-actions"><span class="'+(!complete&&days!==null&&days<0?'task-overdue':days===0?'task-today':'muted')+'">'+esc(t.due||'Nincs határidő')+(days!==null&&days<0&&!complete?' · Lejárt':'')+'</span><button class="btn" data-task-done="'+esc(t.id)+'">'+(complete?'Újranyitás':'✓ Kész')+'</button><button class="btn" data-edit="tasks" data-id="'+esc(t.id)+'">Szerkesztés</button></div></div>';
+ }).join('')||'<div class="empty">Nincs a szűrőnek megfelelő feladat.</div>';
+}
+const baseRender=render;
+render=()=>{baseRender();renderTaskQueue();};
 const schema={brands:[['name','Márka'],['category','Szektor'],['region','Piac (HU / EU / Global)'],['priority','Prioritás (A / B / C)'],['status','Státusz'],['description','Cégprofil'],['idea','Együttműködési ötlet'],['website','Hivatalos URL'],['source','Forrás URL']],contacts:[['brand','Márka'],['name','Kapcsolattartó neve'],['role','Szerepkör'],['email','Üzleti e-mail'],['source','Forrás URL'],['verified','Ellenőrzöttség (Igazolt / Kutatandó)']],deals:[['brand','Márka'],['type','Típus (Fizetett / Barter / Hibrid)'],['value','Ajánlati érték HUF'],['status','Státusz'],['nextDate','Következő dátum (ÉÉÉÉ-HH-NN)']],bookings:[['title','Fellépés'],['date','Dátum'],['venue','Helyszín'],['fee','Díj HUF'],['status','Státusz']],campaigns:[['title','Kampány'],['brand','Márka'],['views','Megtekintés'],['reach','Elérés'],['status','Státusz']],assets:[['title','Eszköz neve'],['url','HTTPS URL']],agencies:[['name','Ügynökség'],['region','Ország / piac'],['sector','Szakterület'],['contact','Nyilvános kapcsolati útvonal'],['source','Hivatalos forrás']],tasks:[['title','Feladat'],['brand','Márka / kapcsolat'],['due','Határidő (ÉÉÉÉ-HH-NN)'],['status','Státusz']]};
 schema.contacts.push(['phone','Üzleti telefonszám'],['verifiedAt','Ellenőrzés dátuma (ÉÉÉÉ-HH-NN)'],['lastContact','Utolsó kapcsolatfelvétel'],['notes','Kapcsolati jegyzetek']);
 let editing=null;
@@ -178,6 +205,12 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-tab]');if(b)
 [['newBrand','brands'],['brandAdd','brands'],['addContact','contacts'],['addDeal','deals'],['addBooking','bookings'],['addCampaign','campaigns'],['addAsset','assets'],['addAgency','agencies'],['addTask','tasks']].forEach(([id,type])=>$(id).onclick=()=>edit(type,Date.now()));
 ['find','region','priority','brandStatus','brandSort'].forEach(id=>$(id).addEventListener(id==='find'?'input':'change',render));
 ['contactFind','contactVerified'].forEach(id=>$(id).addEventListener(id==='contactFind'?'input':'change',render));
+['taskSearch','taskView'].forEach(id=>$(id).addEventListener(id==='taskSearch'?'input':'change',renderTaskQueue));
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-task-done]');if(!button)return;
+ const task=db.tasks.find(x=>String(x.id)===button.dataset.taskDone);if(!task)return;
+ task.status=['Kész','Elvégezve'].includes(task.status)?'Nyitott':'Kész';put();render();
+});
 document.addEventListener('change',event=>{
  const field=event.target.closest('[data-deal-stage]');if(!field)return;
  const deal=db.deals.find(x=>String(x.id)===field.dataset.dealStage);
