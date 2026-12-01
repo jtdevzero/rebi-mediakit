@@ -56,6 +56,16 @@ td { vertical-align:middle; }
 .deal-card strong { overflow-wrap:anywhere; }
 .deal-card select { margin-top:5px; }
 .deal-card .btn { justify-self:start; }
+#brand360 { width:min(1050px,96vw); max-height:92vh; overflow:auto; background:#141019; color:var(--text); border:1px solid #ffffff36; border-radius:22px; padding:24px; box-shadow:0 28px 100px #000b; }
+#brand360::backdrop { background:#050306cf; backdrop-filter:blur(7px); }
+.brand-dialog-head { display:flex; justify-content:space-between; gap:20px; align-items:start; }
+.brand-dialog-head h2 { font-size:clamp(28px,4vw,47px); letter-spacing:-.055em; margin:9px 0 15px; line-height:1.05; }
+.brand-meta,.brand-links { display:flex; flex-wrap:wrap; gap:8px; }
+.brand-dialog-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin:22px 0; }
+.brand-dialog-grid h4 { margin:20px 0 6px; }
+.brand-dialog-grid p { overflow-wrap:anywhere; }
+.brand-dialog-actions { position:sticky; bottom:-24px; background:#141019ed; padding:15px 0; backdrop-filter:blur(12px); }
+@media(max-width:680px) { #brand360 { padding:16px; } .brand-dialog-grid { grid-template-columns:1fr; } .brand-dialog-actions { bottom:-16px; } }
 .sectionhead h2 { font-size:22px; letter-spacing:-.03em; }
 @media (max-width:900px) {
   .side { position:sticky; top:0; z-index:20; background:#100d17f2; backdrop-filter:blur(16px); border-bottom:1px solid #ffffff24; }
