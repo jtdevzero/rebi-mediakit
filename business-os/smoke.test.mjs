@@ -20,3 +20,8 @@ test('no client-side access PIN or server secret committed',()=>{
   assert.doesNotMatch(config,/ACCESS_PIN\s*[:=]\s*['"]\d+/);
   assert.doesNotMatch(config,/service_role\s*[:=]\s*['"][^'"]+/);
 });
+test('Brand 360 exposes related CRM modules and safe source links',()=>{
+  for(const token of ['showBrand360','safeHttps','data-brand-view','data-brand-new','brandDialog'])assert.ok(js.includes(token));
+  const styles=fs.readFileSync(new URL('./ui-refresh.css',import.meta.url),'utf8');
+  assert.match(styles,/#brand360/);
+});
