@@ -25,3 +25,6 @@ test('Brand 360 exposes related CRM modules and safe source links',()=>{
   const styles=fs.readFileSync(new URL('./ui-refresh.css',import.meta.url),'utf8');
   assert.match(styles,/#brand360/);
 });
+test('outreach activity log supports editing, filtering and unsent pitch drafts',()=>{
+  for(const token of ['renderActivities','schema.activities','activitySearch','activityType','logPitch','még nincs elküldve'])assert.ok(js.includes(token));
+});
