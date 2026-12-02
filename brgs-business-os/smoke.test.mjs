@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=p=>fs.readFileSync(new URL(p,import.meta.url),'utf8');
+const app=read('./app.js'),html=read('./index.html'),config=read('./config.js');
+const brands=JSON.parse(read('./brands-seed.json')).brands;
+const modules=JSON.parse(read('./modules.js').replace(/^window\.BRGS_MODULES=/,'').replace(/;\s*$/,''));
+test('scripts parse',()=>{for(const s of [app,config,read('./modules.js')])assert.doesNotThrow(()=>new Function(s));});
+test('500 unique research targets',()=>{assert.equal(brands.length,500);assert.equal(new Set(brands.map(b=>b.name.toLowerCase())).size,500);assert.equal(new Set(brands.map(b=>b.id)).size,500);});
+test('14 unique modules',()=>{assert.equal(modules.length,14);assert.equal(new Set(modules.map(m=>m[0])).size,14);assert.ok(app.includes('renderExtras()'));});
+test('separate workspace',()=>{assert.doesNotMatch(app+html+config,/Szőke|Rebeka|rebi/i);assert.match(app,/brgs-business-os-v1-device-data/);assert.match(app,/BRGS-OS-v1/);});
+test('no active backend',()=>{assert.match(config,/BRGS_CLOUDFLARE_API=''/);});
+test('module script precedes app',()=>assert.ok(html.indexOf('./modules.js')<html.indexOf('./app.js')));
