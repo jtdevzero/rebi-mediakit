@@ -127,3 +127,19 @@ input,select,textarea,#editor,#brand360,#workspaceSearch,.brand-dialog-actions,.
 @media(max-width:900px){.side{background:#171513f5}}
 :root[data-theme="light"]{--bg:#f4ede3;--panel:#fffbf5;--card:#eee3d7;--line:#79513840;--text:#35291f;--muted:#715c4c;--pink:#a74620;--gold:#805b28}
 [data-theme="light"] body{background:var(--bg)}[data-theme="light"] .btn.primary{background:#a74620;color:white}[data-theme="light"] .tag{border-color:#a7462050}
+
+/* BRGS 2.0 workspace hierarchy */
+.nav-group{border-bottom:1px solid var(--line);padding:6px 0 10px}
+.nav-group summary{cursor:pointer;color:var(--gold);font-size:11px;letter-spacing:.09em;text-transform:uppercase;padding:12px 10px;font-weight:700}
+.nav-group button{display:block;width:100%;margin:2px 0}
+.executive-focus{margin:18px 0 28px;background:linear-gradient(115deg,#34251d,#201e1c);border-left:3px solid var(--pink)}
+.executive-focus h2{letter-spacing:-.03em}
+.studio-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0}
+.studio-calendar>b{text-align:center;font-size:12px;color:var(--muted)}
+.calendar-day{min-height:84px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:5px;display:flex;flex-direction:column;gap:4px}
+.calendar-day strong{font-size:12px;color:var(--muted)}
+.calendar-event{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:5px;padding:5px;overflow-wrap:anywhere;font-size:11px;text-align:left}
+[data-theme="light"] .executive-focus,[data-theme="light"] .nav-group{background:var(--panel)}
+[data-theme="light"] .calendar-event{background:var(--card)}
+@media(max-width:900px){.nav{display:flex;align-items:flex-start;gap:10px;overflow-x:auto}.nav-group{min-width:140px;padding:0;border:0}.nav-group summary{padding:9px 5px}.nav-group button{min-width:140px;text-align:left}.nav-group:not([open]){min-width:120px}.nav-group[open]{max-height:210px;overflow:auto}}
+@media(max-width:600px){.studio-calendar{gap:2px}.calendar-day{min-height:62px;padding:3px}.calendar-event{font-size:9px;padding:2px}.executive-focus .toolbar .btn{flex:1 1 130px}}
