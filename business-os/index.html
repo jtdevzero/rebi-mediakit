@@ -30,9 +30,9 @@ let db;try{db=JSON.parse(localStorage.getItem(KEY))||blank()}catch{db=blank()}
 // Merge by brand name so existing notes, statuses and user-created brands survive.
 async function loadBrandSeed(){
  try{
-  const response=await fetch('./brands-seed.json',{cache:'no-cache'});
+  const workspaceAtSeed=db;const response=await fetch('./brands-seed.json',{cache:'no-cache'});
   if(!response.ok)throw Error('HTTP '+response.status);
-  const seed=await response.json();
+  const seed=await response.json();if(db!==workspaceAtSeed)return;
   if(!Array.isArray(seed.brands)||seed.brands.length!==335)throw Error('Érvénytelen márka-adatbázis');
   // Remove untouched placeholder brands absent from the real 335-record source.
   const seedNames=new Set(seed.brands.map(b=>String(b.name).trim().toLocaleLowerCase('hu-HU')));
@@ -40,11 +40,11 @@ async function loadBrandSeed(){
     !sample.some(s=>s.name===b.name&&s.category===b.category&&s.status===b.status&&!b.idea&&!b.description&&!b.website&&!b.source));
   const existing=new Set((db.brands||[]).map(b=>String(b.name||'').trim().toLocaleLowerCase('hu-HU')));
   const additions=seed.brands.filter(b=>b.name&&!existing.has(String(b.name).trim().toLocaleLowerCase('hu-HU')));
-  if(!additions.length)return;
+  if(!additions.length){put();render();return;}
   const usedIds=new Set((db.brands||[]).map(b=>String(b.id)));
   let nextId=Math.max(0,...(db.brands||[]).map(b=>Number(b.id)||0))+1;
   db.brands=db.brands||[];
-  for(const brand of additions){const record={...brand};if(usedIds.has(String(record.id)))record.id=nextId++;usedIds.add(String(record.id));db.brands.push(record);}
+  for(const brand of additions){const record={...brand};if(usedIds.has(String(record.id))){while(usedIds.has(String(nextId)))nextId++;record.id=nextId++;}usedIds.add(String(record.id));db.brands.push(record);}
   put();render();
  }catch(error){console.warn('A márka-adatbázis betöltése nem sikerült:',error);}
 }
@@ -60,7 +60,7 @@ async function cfRequest(path,options={}){
  return payload;
 }
 async function cfLoad(){
- const result=await cfRequest('/api/workspace');
+ const tokenAtLoad=cloudflareToken;const result=await cfRequest('/api/workspace');if(!tokenAtLoad||tokenAtLoad!==cloudflareToken)return;
  if(result.data){db=result.data;cloudRevision=result.revision;}
  else {
   // First login migrates existing device data to the new workspace without discarding it.
@@ -267,7 +267,7 @@ schema.bookings.push(['organizer','Szervező'],['contractStatus','Szerződés á
 schema.campaigns.push(['deadline','Teljesítési határidő'],['deliverables','Vállalt tartalmak'],['notes','Megjegyzések']);
 schema.activities=[['brand','Márka'],['type','Típus (E-mail / Telefon / Találkozó / Közösségi média / Egyéb)'],['date','Dátum (ÉÉÉÉ-HH-NN)'],['summary','Kapcsolatfelvétel összefoglalója'],['outcome','Eredmény / visszajelzés']];
 let editing=null;
-function edit(type,id){let item=(db[type]||[]).find(x=>String(x.id)===String(id))||{id:Date.now()};editing={type,id:item.id};$('editorTitle').textContent='Szerkesztés – '+type;$('editorFields').innerHTML=schema[type].map(([k,l])=>'<label class="field '+(['description','idea'].includes(k)?'wide':'')+'">'+esc(l)+'<input name="'+k+'" value="'+esc(item[k]||'')+'"></label>').join('');for(const field of $('editorFields').querySelectorAll('input')){const k=field.name;const options=k==='status'&&type==='deals'?['Kutatás','Megkeresve','Tárgyalás','Ajánlat','Lezárva','Elutasítva']:k==='priority'&&type==='brands'?['A','B','C']:k==='region'&&type==='brands'?['HU','EU','Global']:k==='type'&&type==='activities'?['E-mail','Telefon','Találkozó','Közösségi média','Egyéb']:k==='status'&&type==='tasks'?['Nyitott','Folyamatban','Kész']:null;if(options){const select=document.createElement('select');select.name=k;for(const value of [...new Set([...(field.value?[field.value]:[]),...options])])select.add(new Option(value,value));if(field.value)select.value=field.value;field.replaceWith(select);continue;}if(['date','due','nextDate','deadline','verifiedAt','lastContact'].includes(k)){if(!field.value||/^\d{4}-\d{2}-\d{2}$/.test(field.value))field.type='date';}if(['value','fee','views','reach','contractValue','received','probability'].includes(k)){field.type='number';field.min='0';field.step=k==='probability'?'0.1':'1';if(k==='probability')field.max='100';}if(['description','idea','notes','summary','outcome','deliverables'].includes(k)){const area=document.createElement('textarea');area.name=k;area.value=field.value;field.replaceWith(area);}if(k==='title'||(k==='name'&&type==='brands'))field.required=true;}$('editor').showModal()}
+function edit(type,id){let item=(db[type]||[]).find(x=>String(x.id)===String(id))||{id:Date.now()};editing={type,id:item.id};$('editorTitle').textContent='Szerkesztés – '+type;$('editorFields').innerHTML=schema[type].map(([k,l])=>'<label class="field '+(['description','idea'].includes(k)?'wide':'')+'">'+esc(l)+'<input name="'+k+'" value="'+esc(item[k]??'')+'"></label>').join('');for(const field of $('editorFields').querySelectorAll('input')){const k=field.name;const options=k==='status'&&type==='deals'?['Kutatás','Megkeresve','Tárgyalás','Ajánlat','Lezárva','Elutasítva']:k==='priority'&&type==='brands'?['A','B','C']:k==='region'&&type==='brands'?['HU','EU','Global']:k==='type'&&type==='activities'?['E-mail','Telefon','Találkozó','Közösségi média','Egyéb']:k==='status'&&type==='tasks'?['Nyitott','Folyamatban','Kész']:null;if(options){const select=document.createElement('select');select.name=k;for(const value of [...new Set([...(field.value?[field.value]:[]),...options])])select.add(new Option(value,value));if(field.value)select.value=field.value;field.replaceWith(select);continue;}if(['date','due','nextDate','deadline','verifiedAt','lastContact'].includes(k)){if(!field.value||/^\d{4}-\d{2}-\d{2}$/.test(field.value))field.type='date';}if(['value','fee','views','reach','contractValue','received','probability'].includes(k)){field.type='number';field.min='0';field.step=k==='probability'?'0.1':'1';if(k==='probability')field.max='100';}if(['description','idea','notes','summary','outcome','deliverables'].includes(k)){const area=document.createElement('textarea');area.name=k;area.value=field.value;field.replaceWith(area);}if(k==='title'||(k==='name'&&type==='brands'))field.required=true;}$('editor').showModal()}
 $('editorForm').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));data.id=editing.id;let a=db[editing.type];if(editing.type==='brands'){data.name=String(data.name||'').trim();if(!data.name||a.some(b=>String(b.id)!==String(data.id)&&String(b.name).trim().toLocaleLowerCase('hu-HU')===data.name.toLocaleLowerCase('hu-HU'))){alert('Adj meg egyedi márkanevet.');return;}const previous=a.find(b=>String(b.id)===String(data.id));if(previous&&previous.name!==data.name){for(const key of ['contacts','deals','tasks','campaigns','activities'])for(const row of db[key]||[])if(String(row.brand||'').trim().toLocaleLowerCase('hu-HU')===String(previous.name).trim().toLocaleLowerCase('hu-HU'))row.brand=data.name;}}const i=a.findIndex(x=>String(x.id)===String(data.id));if(i<0)a.push(data);else a[i]={...a[i],...data};put();$('editor').close();render()};
 $('cancelEdit').onclick=()=>$('editor').close();
 document.addEventListener('click',e=>{let b=e.target.closest('[data-tab]');if(b){go(b.dataset.tab);return}b=e.target.closest('[data-go]');if(b){go(b.dataset.go);return}b=e.target.closest('[data-add]');if(b){edit(b.dataset.add,Date.now());return}b=e.target.closest('[data-edit]');if(b)edit(b.dataset.edit,b.dataset.id)});
@@ -318,7 +318,7 @@ $('importButton').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text()),brands=Array.isArray(obj)?obj:Array.isArray(obj.brands)?obj.brands:Array.isArray(obj.SEED)?obj.SEED:null;if(!brands)throw Error('Nem található brands tömb. A v6-os rendszer Mentés / Export menüjéből készített JSON-fájl kell.');const collections=['contacts','deals','bookings','campaigns','assets','agencies','tasks','activities'];const validRows=rows=>Array.isArray(rows)&&rows.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.values(x).every(v=>v===null||['string','number','boolean'].includes(typeof v)));if(!validRows(brands)||brands.some(x=>typeof x.name!=='string'||!x.name.trim())||new Set(brands.map(x=>x.name.trim().toLocaleLowerCase('hu-HU'))).size!==brands.length||collections.some(k=>obj[k]!==undefined&&!validRows(obj[k])))throw Error('Érvénytelen vagy ismétlődő rekordok.');for(const rows of [brands,...collections.map(k=>obj[k]||[])]){const ids=rows.map((x,i)=>String(x.id||i+1));if(new Set(ids).size!==ids.length)throw Error('Ismétlődő azonosító.');}if(!confirm('Az import felülírja a helyi márka-adatokat. Előbb készítettél biztonsági mentést?'))return;db.brands=brands.map((x,i)=>({...x,id:x.id||i+1,region:x.region||'HU',priority:x.priority||'B'}));for(const k of ['contacts','deals','bookings','campaigns','assets','agencies','tasks','activities'])if(Array.isArray(obj[k]))db[k]=obj[k].map((x,i)=>({...x,id:x.id||i+1}));put();render();$('importMessage').textContent=db.brands.length+' célpont importálva.'}catch(err){$('importMessage').textContent='Import hiba: '+err.message}e.target.value=''};
 window.addEventListener('focus',async()=>{
  if(!cloudflareApi||!cloudUser||dirty||saving)return;
- try{const latest=await cfRequest('/api/workspace');if(latest.data&&latest.revision>cloudRevision){db=latest.data;cloudRevision=latest.revision;render();cloudState('Frissítve egy másik eszközről');}}
+ try{const latest=await cfRequest('/api/workspace');if(cloudUser&&!dirty&&!saving&&latest.data&&latest.revision>cloudRevision){db=latest.data;cloudRevision=latest.revision;render();cloudState('Frissítve egy másik eszközről');}}
  catch(error){cloudState('Szinkron nem elérhető: '+error.message);}
 });
 window.addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(tabs.some(t=>t[0]===id)&&!document.getElementById(id).classList.contains('active'))go(id);});
