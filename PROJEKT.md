@@ -54,7 +54,7 @@ Prioritás szerint (kritikus hiba → kiadást blokkoló hiányzó funkció → 
 
 ## Utolsó QA-ítélet
 
-Folyamatban – a 2026-12-08-i független QA eredménye a PR-kommentben lesz.
+2026-12-08 – **Élesíthető** (a PROJEKT.md-PR, csak dokumentáció). Az app állapota: kritikus nincs; fontos – business-os/index.html:53 és brgs-business-os/app.js:32 sessionStorage try/catch nélkül (tiltott tárolónál elszáll); v5 rendben, apró célpont- és betűméret-hibák. Részletek: a PR #9 QA-kommentje.
 
 ## Mentett adatok formátuma
 
