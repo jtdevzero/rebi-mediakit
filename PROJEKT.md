@@ -85,7 +85,7 @@ Ezek módosítása (kulcsnév, szerkezet, séma) **tiltja az automatikus merge-e
 
 ### JSON-adatfájlok és sémák
 
-- `business-os/brands-seed.json`: 335 márkás kutatási seed.
+- `business-os/brands-seed.json`: formátum `REBI-OS-v7`, `{format, description, brands[335], contacts[], deals[], bookings[], campaigns[], assets[]}` (a kapcsolati tömbök üresek).
 - `brgs-business-os/brands-seed.json`: formátum `BRGS-research-targets-v1`, `{format, note, brands:[{id, name, category, region, priority, status, description, idea, …}]}`.
 - `business-os/supabase/schema.sql`: Supabase-tábla (felhasználónként egy JSON-dokumentum).
 - `business-os/worker/schema.sql`: Cloudflare D1-séma (revízióval).
