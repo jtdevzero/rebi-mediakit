@@ -1,1 +1,1 @@
-2026-12-08 – PROJEKT.md vázlat, PR #?, QA: folyamatban
+2026-12-08 – PROJEKT.md vázlat, PR #9, QA: folyamatban
